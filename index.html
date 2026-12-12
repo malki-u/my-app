@@ -51,7 +51,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top{background:var(--pri);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 30px;border-radius:0 0 34px 34px}
 .top h1{font-size:36px;font-weight:800}.top p{margin:6px 0 0;opacity:.88;font-size:18px}
 </style>
-<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p><p style="margin:2px 0 0;font-size:13px;opacity:.6">גרסה 11 · 12.12.2026</p></div></header>
+<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p><p style="margin:2px 0 0;font-size:13px;opacity:.6">גרסה 12 · 12.12.2026</p></div></header>
 
 <main class="wrap">
 
@@ -314,9 +314,19 @@ const COL=Object.fromEntries(REC.map(([l,,c])=>[l,c])),NAME=Object.fromEntries(R
 const KEY_HASH=location.hash.match(/k=([\w-]+)/);if(KEY_HASH){save('rk',KEY_HASH[1]);history.replaceState(null,'',location.pathname)}
 let rk=load('rk',''),recData=load('recData',null),recF='all';
 const thr=id=>'https://mail.google.com/mail/u/0/#all/'+encodeURIComponent(id);
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const ANDR=/Android/.test(navigator.userAgent);
+/* open the exact email: in the Gmail app when possible, otherwise Gmail in the browser */
+function openMail(id){const web=thr(id);const go=u=>{window.__mailNav=(window.__mailNav||[]).concat(u);location.href=u};
+  if(IOS){const t=setTimeout(()=>{if(!document.hidden)go(web)},1600);
+    document.addEventListener('visibilitychange',()=>clearTimeout(t),{once:true});
+    go('googlegmail:///cv='+encodeURIComponent(id)+'/accountId=1&create-new-tab');return}
+  if(ANDR){go('intent://mail.google.com/mail/u/0/#all/'+encodeURIComponent(id)+'#Intent;scheme=https;package=com.google.android.gm;S.browser_fallback_url='+encodeURIComponent(web)+';end');return}
+  window.open(web,'_blank','noopener')}
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-tid]');if(!a)return;e.preventDefault();openMail(a.dataset.tid)});
 const short=iso=>{const d=new Date(iso),t=new Date();return d.toDateString()===t.toDateString()?d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('he-IL',{day:'numeric',month:'short'})};
 const who=x=>{let f=String(x.from||'').replace(/[-–|]?\s*do[\s_-]*not[\s_-]*reply/ig,'').trim();if(!f||/^(no-?reply|donotreply|do_not_reply|mailer|info|office|support|morning)$/i.test(f)||/@/.test(f))f=NAME[x.label]||f||'—';return f};
-const row=x=>`<a class="card ri" href="${thr(x.id)}" target="_blank" rel="noopener"><span class="dot2" style="background:${COL[x.label]||'#495057'}"></span><div class="n"><b>${esc(who(x))}</b><span>${esc(x.subject||'')}</span></div><div class="d">${short(x.date)}${amt(x)>0&&!x.dup?`<span class="new" style="color:var(--ink)">${ils(amt(x))}</span>`:''}</div></a>`;
+const row=x=>`<a class="card ri" href="${thr(x.id)}" data-tid="${esc(x.id)}" target="_blank" rel="noopener"><span class="dot2" style="background:${COL[x.label]||'#495057'}"></span><div class="n"><b>${esc(who(x))}</b><span>${esc(x.subject||'')}</span></div><div class="d">${short(x.date)}${amt(x)>0&&!x.dup?`<span class="new" style="color:var(--ink)">${ils(amt(x))}</span>`:''}</div></a>`;
 function renderRec(){const on=!!rk;$('#recConnect').style.display=on?'none':'block';$('#recLive').style.display=on?'block':'none';
   const items=(recData&&recData.items)||[];
   if(on){const cnt={};items.forEach(x=>cnt[x.label]=(cnt[x.label]||0)+1);
@@ -426,7 +436,7 @@ function renderSpend(){fills.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id
   $('#cats').innerHTML=Object.keys(bc).length?CATS.filter(([c])=>bc[c]).sort((a,b)=>bc[b[0]]-bc[a[0]]).map(([c,col])=>`<button class="cat ${selCat&&selCat!==c?'off':''}" data-cat="${c}"><span class="nm">${c}</span><span class="tr"><i style="width:${bc[c]/mx*100}%;background:${col}"></i></span><span class="am">${ils(bc[c])}</span></button>`).join(''):'<p class="empty">אין הוצאות בחודש הזה</p>';
   const list=inM.filter(e=>!selCat||e.cat===selCat);
   $('#listTitle').textContent=selCat?`${selCat} · ${list.length}`:`כל התנועות בחודש · ${list.length}`;
-  $('#exList').innerHTML=list.length?list.map(e=>`<${e.mail?`a href="${thr(e.id)}" target="_blank" rel="noopener"`:'div'} class="ex"><span class="dot2" style="background:${e.inc?'var(--ok)':CC[e.cat]}"></span><div class="n"><b>${esc(e.name)}</b><span>${pd(e.date).toLocaleDateString('he-IL',{day:'numeric',month:'short'})} · ${e.inc?'הכנסה':esc(e.cat)}<span class="src">${e.mail?'מהמייל':'ידני'}</span></span></div><span class="am ${e.inc?'inc':''}">${e.amt<0?'-':''}${ils(Math.abs(e.amt))}</span></${e.mail?'a':'div'}>`).join(''):'<p class="empty">אין תנועות</p>';
+  $('#exList').innerHTML=list.length?list.map(e=>`<${e.mail?`a href="${thr(e.id)}" data-tid="${esc(e.id)}" target="_blank" rel="noopener"`:'div'} class="ex"><span class="dot2" style="background:${e.inc?'var(--ok)':CC[e.cat]}"></span><div class="n"><b>${esc(e.name)}</b><span>${pd(e.date).toLocaleDateString('he-IL',{day:'numeric',month:'short'})} · ${e.inc?'הכנסה':esc(e.cat)}<span class="src">${e.mail?'מהמייל':'ידני'}</span></span></div><span class="am ${e.inc?'inc':''}">${e.amt<0?'-':''}${ils(Math.abs(e.amt))}</span></${e.mail?'a':'div'}>`).join(''):'<p class="empty">אין תנועות</p>';
   const y=+selM.slice(0,4),yk=[...Array(12)].map((_,i)=>`${y}-${String(i+1).padStart(2,'0')}`);
   const ye=yk.map(k=>ev.filter(e=>!e.inc&&ym(e.date)===k).reduce((a,e)=>a+e.amt,0)),yi=yk.map(k=>ev.filter(e=>e.inc&&ym(e.date)===k).reduce((a,e)=>a+e.amt,0));
   const ym2=Math.max(1,...ye,...yi);
