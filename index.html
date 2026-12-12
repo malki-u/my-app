@@ -117,6 +117,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
   <div id="recLive" style="display:none">
     <div class="fchips" id="recFilter"></div>
     <div style="display:flex;align-items:center;gap:10px;margin:10px 2px 0"><span class="muted" id="recUpd" style="flex:1"></span><button class="btn soft" id="recRef" style="width:auto;min-height:48px;font-size:17px">רענון</button></div>
+    <button id="recReset" style="margin:8px 2px 0;color:var(--mute);font-size:15px;text-decoration:underline;min-height:44px">החלפת הקישור של הסקריפט</button>
     <div id="recItems"></div>
   </div>
   <h3 style="font-size:22px;margin:24px 2px 0">התיקיות ב-Gmail</h3>
@@ -307,6 +308,7 @@ async function fetchRec(silent){if(!recUrl)return;try{const j=await(await fetch(
 $('#recConnect').addEventListener('submit',e=>{e.preventDefault();const u=$('#recUrlIn').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('הקישור צריך להתחיל ב-https://script.google.com');return}
   recUrl=u;save('recUrl',u);renderRec();fetchRec()});
 $('#recRef').addEventListener('click',()=>fetchRec());
+$('#recReset').addEventListener('click',()=>{recUrl='';recData=null;save('recUrl','');save('recData',null);$('#recUrlIn').value='';renderRec()});
 $('#recFilter').addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(b){recF=b.dataset.rf;renderRec()}});
 
 /* car reminders */
