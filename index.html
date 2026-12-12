@@ -161,6 +161,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
   <p class="muted" style="margin:10px 4px 0">המחיר של בנזין 95 קבוע בחוק לכל התחנות, וכדי לחסוך כדאי לתדלק בשירות עצמי. מחיר הסולר לא בפיקוח ומשתנה בין תחנות.</p>
   <button class="btn" id="gpsBtn" style="margin-top:14px"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>תחנות לפי המיקום שלי</button>
   <div class="row2"><input class="in" id="place" placeholder="או כתבי עיר / כתובת" enterkeyhint="search"><button class="btn soft" id="placeBtn">חפש</button></div>
+  <div class="fchips" id="quickLoc"></div>
   <div id="map"></div><div id="stList"></div>
 </section>
 
@@ -302,7 +303,7 @@ function renderRec(){const on=!!rk;$('#recConnect').style.display=on?'none':'blo
     $('#recFilter').innerHTML=`<button data-rf="all" class="${recF==='all'?'on':''}">הכול</button>`+REC.filter(([l])=>cnt[l]).map(([l,t])=>`<button data-rf="${esc(l)}" class="${recF===l?'on':''}">${esc(t)} · ${cnt[l]}</button>`).join('');
     const list=items.filter(x=>recF==='all'||x.label===recF).slice(0,100);
     $('#recItems').innerHTML=list.length?list.map(row).join(''):'<p class="empty">'+(recData?'אין קבלות להצגה':'טוען קבלות…')+'</p>';
-    $('#recUpd').textContent=recData?'עודכן '+new Date(recData.updated).toLocaleString('he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}
+    $('#recUpd').textContent=recData?'עודכן '+new Date(recData.updated).toLocaleString('he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · מתעדכן לבד בבוקר ובערב':''}
   $('#hRecLive').innerHTML=on&&items.length?items.slice(0,3).map(row).join(''):'';
   $('#hRec').style.display=on&&items.length?'none':'grid'}
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -336,26 +337,35 @@ $('#remList').addEventListener('click',e=>{const a=e.target.closest('[data-renew
 let map,layer;
 const dist=(a,b,c,d)=>{const r=x=>x*Math.PI/180;const q=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 12742*Math.asin(Math.sqrt(q))};
 const fail='<p class="empty">החיפוש לא הצליח. בדקי שיש אינטרנט ונסי שוב.<br><small>(בתצוגה בתוך Claude החיפוש חסום. הוא יעבוד באפליקציה שמותקנת בטלפון.)</small></p>';
-async function stations(lat,lon){$('#stList').innerHTML='<p class="empty">מחפש תחנות…</p>';
-  try{const q=`[out:json][timeout:20];nwr[amenity=fuel](around:6000,${lat},${lon});out center 40;`;
-    const j=await(await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)})).json();
-    const list=j.elements.map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,t=e.tags||{};return{la,lo,name:t['name:he']||t.name||t.brand||'תחנת דלק',brand:t.brand||t.operator||'',km:dist(lat,lon,la,lo)}}).filter(s=>s.la).sort((a,b)=>a.km-b.km).slice(0,15);
-    if(!list.length){$('#stList').innerHTML='<p class="empty">לא נמצאו תחנות ברדיוס 6 ק״מ</p>';return}
-    $('#stList').innerHTML=list.map(s=>`<div class="card st"><div class="top2"><div class="n"><b>${esc(s.name)}</b><span>${esc(s.brand)}</span></div><div class="km">${s.km<1?Math.round(s.km*1000)+' מ׳':s.km.toFixed(1)+' ק״מ'}</div></div><div class="go"><a class="waze" href="https://waze.com/ul?ll=${s.la},${s.lo}&navigate=yes" target="_blank" rel="noopener">נווט בוויז</a><a class="gm" href="https://www.google.com/maps/dir/?api=1&destination=${s.la},${s.lo}" target="_blank" rel="noopener">גוגל מפות</a></div></div>`).join('');
-    if(window.L){const m=$('#map');m.style.display='block';
-      if(!map){map=L.map(m,{zoomControl:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map)}
-      if(layer)layer.remove();layer=L.layerGroup().addTo(map);
-      L.circleMarker([lat,lon],{radius:10,color:'#fff',weight:3,fillColor:'#f0483c',fillOpacity:1}).addTo(layer);
-      list.forEach(s=>L.circleMarker([s.la,s.lo],{radius:9,color:'#fff',weight:2,fillColor:'#2445e0',fillOpacity:1}).bindPopup(esc(s.name)).addTo(layer));
-      map.fitBounds(L.latLngBounds(list.map(s=>[s.la,s.lo]).concat([[lat,lon]])),{padding:[24,24]});setTimeout(()=>map.invalidateSize(),60)}
-  }catch(e){$('#stList').innerHTML=fail}}
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const tfetch=(u,ms=15000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal}).then(r=>{clearTimeout(t);if(!r.ok)throw new Error(r.status);return r.json()})};
+const backup=(lat,lon,where)=>`<div class="card"><b style="font-size:18px">${where?'תחנות ליד '+esc(where):'תחנות קרובות'} בוויז ובגוגל</b><div class="go"><a class="waze" href="https://waze.com/ul?q=${encodeURIComponent('תחנת דלק')}&ll=${lat},${lon}&navigate=no" target="_blank" rel="noopener">חיפוש בוויז</a><a class="gm" href="https://www.google.com/maps/search/${encodeURIComponent('תחנת דלק')}/@${lat},${lon},14z" target="_blank" rel="noopener">חיפוש בגוגל מפות</a></div></div>`;
+async function stations(lat,lon,where){save('lastLoc',{lat,lon,where});$('#stList').innerHTML='<p class="empty">מחפש תחנות…</p>';
+  const q=`[out:json][timeout:15];(node[amenity=fuel](around:7000,${lat},${lon});way[amenity=fuel](around:7000,${lat},${lon}););out center 60;`;
+  let j=null;try{j=await Promise.any(OVP.map(u=>tfetch(u+'?data='+encodeURIComponent(q))))}catch(e){}
+  const list=j?j.elements.map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,t=e.tags||{};return{la,lo,name:t['name:he']||t.name||t.brand||'תחנת דלק',brand:t['brand:he']||t.brand||t.operator||'',km:dist(lat,lon,la,lo)}}).filter(s=>s.la).sort((a,b)=>a.km-b.km).slice(0,15):[];
+  if(!list.length){$('#map').style.display='none';$('#stList').innerHTML=(j?'<p class="empty">לא נמצאו תחנות ברדיוס 7 ק״מ</p>':'<p class="empty">שירות המפות לא ענה כרגע. אפשר לחפש ישר בוויז או בגוגל:</p>')+backup(lat,lon,where);return}
+  $('#stList').innerHTML=list.map(s=>`<div class="card st"><div class="top2"><div class="n"><b>${esc(s.name)}</b><span>${esc(s.brand)}</span></div><div class="km">${s.km<1?Math.round(s.km*1000)+' מ׳':s.km.toFixed(1)+' ק״מ'}</div></div><div class="go"><a class="waze" href="https://waze.com/ul?ll=${s.la},${s.lo}&navigate=yes" target="_blank" rel="noopener">נווט בוויז</a><a class="gm" href="https://www.google.com/maps/dir/?api=1&destination=${s.la},${s.lo}" target="_blank" rel="noopener">גוגל מפות</a></div></div>`).join('')+backup(lat,lon,where);
+  try{if(window.L){const m=$('#map');m.style.display='block';
+    if(!map){map=L.map(m,{zoomControl:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map)}
+    if(layer)layer.remove();layer=L.layerGroup().addTo(map);
+    L.circleMarker([lat,lon],{radius:10,color:'#fff',weight:3,fillColor:'#f0483c',fillOpacity:1}).addTo(layer);
+    list.forEach(s=>L.circleMarker([s.la,s.lo],{radius:9,color:'#fff',weight:2,fillColor:'#2445e0',fillOpacity:1}).bindPopup(esc(s.name)).addTo(layer));
+    map.fitBounds(L.latLngBounds(list.map(s=>[s.la,s.lo]).concat([[lat,lon]])),{padding:[24,24]});setTimeout(()=>map.invalidateSize(),60)}}catch(e){}
+}
 $('#gpsBtn').addEventListener('click',()=>{if(!navigator.geolocation){toast('אין גישה למיקום, כתבי עיר');return}
   $('#stList').innerHTML='<p class="empty">מאתר מיקום…</p>';
-  navigator.geolocation.getCurrentPosition(p=>stations(p.coords.latitude,p.coords.longitude),()=>{$('#stList').innerHTML=fail},{enableHighAccuracy:true,timeout:12000})});
+  navigator.geolocation.getCurrentPosition(p=>stations(p.coords.latitude,p.coords.longitude,''),err=>{$('#stList').innerHTML='<p class="empty">'+(err.code===1?'לא נתת לאפליקציה גישה למיקום. אפשר לאשר בהגדרות הטלפון, או פשוט לכתוב עיר למטה.':'לא הצלחתי לאתר מיקום. כתבי עיר למטה.')+'</p>'},{enableHighAccuracy:false,timeout:15000,maximumAge:300000})});
 async function byPlace(){const q=$('#place').value.trim();if(!q)return;$('#stList').innerHTML='<p class="empty">מחפש…</p>';
-  try{const j=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&accept-language=he&q='+encodeURIComponent(q))).json();
-    if(!j.length){$('#stList').innerHTML='';toast('לא מצאתי את המקום');return}stations(+j[0].lat,+j[0].lon)}catch(e){$('#stList').innerHTML=fail}}
-$('#placeBtn').addEventListener('click',byPlace);$('#place').addEventListener('keydown',e=>{if(e.key==='Enter')byPlace()});
+  let hit=null;
+  try{const j=await tfetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&accept-language=he&q='+encodeURIComponent(q),10000);if(j.length)hit=[+j[0].lat,+j[0].lon]}catch(e){}
+  if(!hit){try{const j=await tfetch('https://photon.komoot.io/api/?limit=1&lang=default&bbox=34.2,29.4,35.9,33.4&q='+encodeURIComponent(q),10000);const c=j.features?.[0]?.geometry?.coordinates;if(c)hit=[c[1],c[0]]}catch(e){}}
+  if(!hit){$('#stList').innerHTML=`<p class="empty">לא מצאתי את "${esc(q)}". אפשר לחפש ישר:</p><div class="card"><div class="go"><a class="waze" href="https://waze.com/ul?q=${encodeURIComponent('תחנת דלק '+q)}" target="_blank" rel="noopener">חיפוש בוויז</a><a class="gm" href="https://www.google.com/maps/search/${encodeURIComponent('תחנת דלק '+q)}" target="_blank" rel="noopener">חיפוש בגוגל מפות</a></div></div>`;return}
+  stations(hit[0],hit[1],q)}
+$('#placeBtn').addEventListener('click',byPlace);
+const QL=[['שדרות',31.5250,34.5965],['אשדוד',31.8014,34.6435],['באר שבע',31.2520,34.7915],['תל אביב',32.0853,34.7818],['ירושלים',31.7683,35.2137]];
+$('#quickLoc').innerHTML=QL.map(([n,a,o])=>`<button data-ql="${a},${o}" data-n="${n}">${n}</button>`).join('');
+$('#quickLoc').addEventListener('click',e=>{const b=e.target.closest('[data-ql]');if(!b)return;const[a,o]=b.dataset.ql.split(',').map(Number);$('#place').value=b.dataset.n;stations(a,o,b.dataset.n)});$('#place').addEventListener('keydown',e=>{if(e.key==='Enter')byPlace()});
 
 /* spending */
 let fills=load('fills',[]),fuel='95',newPh=null;
