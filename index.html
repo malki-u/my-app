@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>הכלים שלי</title>
+<meta name="claude:search" content="A personal Hebrew phone app with a home screen summary and five tabs: shortcuts to filed email receipts, car reminders for test and insurance plus a nearby fuel station finder with the official petrol price, a fuel expense tracker with receipt photos and export for the accountant, and a call-back list with WhatsApp buttons. Large cobalt-and-white mobile interface with a bottom tab bar.">
+<meta name="theme-color" content="#2445e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הכלים שלי">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, friendly, zero jargon; one obvious big action per card, readable at a glance in the car
+   IDEA: a car's dashboard cluster: big numbers, a few clear warning lights
+   PICTURE: the home screen is the dashboard: fuel this month, who's waiting, next car date, today's price
+   COLOUR/TYPE: cobalt field, white cards, coral accent for "needs you"; Rubik 800 numbers, Rubik 19px body
+   LAYOUT: one column up to 560px, fixed bottom bar of 5 tabs, 60px touch targets */
+:root{color-scheme:light dark;--bg:light-dark(#f2f4fa,#0c1020);--card:light-dark(#fff,#161c33);--ink:light-dark(#111733,#eef1fb);--mute:light-dark(#545c7d,#a3abcb);--line:light-dark(#e1e5f2,#263055);--pri:#2445e0;--pri2:light-dark(#e8ecff,#1d2752);--acc:#f0483c;--warn:#e67700;--ok:#0f9960}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:12px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+.card{background:var(--card);border-radius:24px;padding:20px;box-shadow:0 1px 0 var(--line),0 10px 26px -18px rgba(20,30,80,.4);margin-top:14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:62px;padding:0 20px;border-radius:18px;background:var(--pri);color:#fff;font-weight:700;font-size:20px;width:100%;text-decoration:none}
+.btn.soft{background:var(--pri2);color:var(--pri)}.btn.wa{background:#25d366;color:#05301a}
+.btn:active{transform:scale(.98)}
+.in{width:100%;min-height:60px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:0 16px;font-size:19px}
+.in:focus{border-color:var(--pri);outline:0}
+label.l{display:block;font-size:16px;color:var(--mute);margin:14px 2px 6px}
+.muted{color:var(--mute);font-size:16px}
+.h2{font-size:28px;font-weight:800;margin:22px 2px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty{text-align:center;padding:24px 12px;color:var(--mute)}
+.view{display:none;animation:up .25s ease}.view.on{display:block}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--pri);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 30px;border-radius:0 0 34px 34px}
+.top h1{font-size:36px;font-weight:800}.top p{margin:6px 0 0;opacity:.88;font-size:18px}
+</style>
+<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p></div></header>
+
+<main class="wrap">
+
+<!-- HOME -->
+<style>
+.dash{display:flex;align-items:center;gap:16px}
+.dash .ic{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;color:#fff;flex:none}
+.dash .t{flex:1}.dash .t span{display:block;font-size:17px;color:var(--mute)}
+.dash .t b{display:block;font-size:38px;font-weight:800;line-height:1.1;white-space:nowrap}
+.dash .t small{display:block;font-size:16px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border-radius:24px;background:#e9fbf0;color:#0b5c32;font-weight:700;text-decoration:none;font-size:17px}
+.lamp{display:inline-block;padding:4px 12px;border-radius:12px;font-weight:700;font-size:16px;white-space:nowrap}
+.lamp.red{background:#ffe3e0;color:#b4231a}.lamp.org{background:#fff0d9;color:#8f4b00}.lamp.grn{background:#e3f8ec;color:#0b6b3f}
+.qr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.qr a{min-height:60px;border-radius:16px;background:var(--pri2);color:var(--pri);font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:17px;text-align:center;padding:0 8px}
+</style>
+<section class="view" id="v-home">
+  <div class="card"><div class="dash"><span class="ic" style="background:var(--pri)"><svg class="i" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10"/><path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg></span>
+    <div class="t"><span>דלק החודש</span><b id="hFuel">₪0</b><small id="hFuelSub"></small></div></div>
+    <button class="btn" data-go="spend" data-focus="1" style="margin-top:16px">+ תדלוק חדש</button></div>
+
+  <div class="card"><div class="dash"><span class="ic" style="background:var(--acc)"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg></span>
+    <div class="t"><span>מחכים שתחזרי אליהם</span><b id="hBack">0</b></div></div>
+    <div class="chips" id="hBackList"></div>
+    <button class="btn soft" data-go="back" style="margin-top:14px">לרשימה המלאה</button></div>
+
+  <div class="card"><div class="dash"><span class="ic" style="background:var(--warn)"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+    <div class="t"><span>התאריך הקרוב לרכב</span><b id="hCar" style="font-size:28px">–</b><small id="hCarSub"></small></div></div>
+    <button class="btn soft" data-go="car" style="margin-top:14px">לכל התזכורות</button></div>
+
+  <div class="card" style="background:linear-gradient(160deg,#2445e0,#1530b0);color:#fff"><span style="font-size:17px;opacity:.9">בנזין 95 היום · שירות עצמי</span>
+    <div style="font-size:48px;font-weight:800;line-height:1.1"><span class="pSelf">7.61</span> <span style="font-size:22px">₪ לליטר</span></div>
+    <button class="btn" data-go="car" data-anchor="gasBox" style="background:#fff;color:var(--pri);margin-top:12px">תחנות דלק קרובות</button></div>
+
+  <div class="card"><h3 style="font-size:22px">קבלות</h3><div class="qr" id="hRec"></div>
+    <button class="btn soft" data-go="rec" style="margin-top:10px">כל הקבלות</button></div>
+</section>
+
+<!-- RECEIPTS -->
+<style>
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;text-decoration:none;color:inherit;min-height:128px;margin:0}
+.tile .dot{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff}
+.tile b{font-size:19px;line-height:1.25}
+.note{background:var(--pri2);border-radius:18px;padding:16px;font-size:17px;margin-top:16px}
+</style>
+<section class="view" id="v-rec">
+  <h2 class="h2">הקבלות שלי</h2>
+  <p class="muted" style="margin:4px 2px 0">לחיצה על כפתור פותחת את התיקייה ישר ב-Gmail</p>
+  <div class="grid" id="recGrid"></div>
+  <div class="note">כל יום אחר הצהריים מיילים חדשים עם חשבוניות וקבלות מתויקים לתיקייה הנכונה, כך שאין צורך לעשות כלום.</div>
+</section>
+
+<!-- CAR: reminders + stations -->
+<style>
+.rem{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}
+.rem:last-child{border:0}.rem .n{flex:1}.rem b{font-size:20px}.rem span{display:block;font-size:16px;color:var(--mute)}
+.ra{display:flex;gap:8px;margin-top:10px}
+.ra a,.ra button{flex:1;min-height:50px;border-radius:14px;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.ra .cal{background:var(--pri2);color:var(--pri)}.ra .ok{background:var(--ok);color:#fff}.ra .x2{flex:0 0 50px;color:var(--mute);background:var(--bg)}
+.price{background:linear-gradient(160deg,#2445e0,#1530b0);color:#fff;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.price .big{font-size:54px;font-weight:800;line-height:1;white-space:nowrap}.price .side{font-size:16px;line-height:1.7;text-align:left}
+.row2{display:flex;gap:10px;margin-top:10px}.row2 .in{flex:1}.row2 .btn{width:auto;flex:none}
+#map{height:270px;border-radius:24px;margin-top:14px;display:none;overflow:hidden;z-index:0}
+.st .top2{display:flex;gap:12px;align-items:center}.st .n{flex:1}.st b{font-size:19px}.st span{display:block;font-size:16px;color:var(--mute)}
+.km{font-weight:800;font-size:20px;color:var(--pri);white-space:nowrap}
+.go{display:flex;gap:8px;margin-top:12px}
+.go a{flex:1;min-height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:none;font-size:17px}
+.waze{background:#33ccff;color:#06263a}.gm{background:var(--pri2);color:var(--pri)}
+</style>
+<section class="view" id="v-car">
+  <h2 class="h2">תזכורות לרכב</h2>
+  <div class="card" id="remList"></div>
+  <form class="card" id="rForm">
+    <h3 style="font-size:22px">להוסיף תאריך</h3>
+    <label class="l" for="rType">מה</label>
+    <select class="in" id="rType"><option>טסט</option><option>ביטוח חובה</option><option>ביטוח מקיף</option><option>טיפול תקופתי</option><option>רישיון נהיגה</option><option>אחר</option></select>
+    <input class="in" id="rOther" placeholder="מה בדיוק?" style="display:none;margin-top:10px">
+    <label class="l" for="rDate">עד מתי</label><input class="in" id="rDate" type="date" required>
+    <button class="btn" style="margin-top:16px">שמירה</button>
+  </form>
+
+  <h2 class="h2" id="gasBox">דלק ותחנות</h2>
+  <div class="card price">
+    <div><div style="font-size:16px;opacity:.9">בנזין 95 · שירות עצמי</div><div class="big"><span class="pSelf">7.61</span><small style="font-size:22px"> ₪</small></div></div>
+    <div class="side">שירות מלא <b>7.87 ₪</b><br>אילת <b>6.45 ₪</b><br>דצמבר 2026</div>
+  </div>
+  <p class="muted" style="margin:10px 4px 0">המחיר של בנזין 95 קבוע בחוק לכל התחנות, וכדי לחסוך כדאי לתדלק בשירות עצמי. מחיר הסולר לא בפיקוח ומשתנה בין תחנות.</p>
+  <button class="btn" id="gpsBtn" style="margin-top:14px"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>תחנות לפי המיקום שלי</button>
+  <div class="row2"><input class="in" id="place" placeholder="או כתבי עיר / כתובת" enterkeyhint="search"><button class="btn soft" id="placeBtn">חפש</button></div>
+  <div id="map"></div><div id="stList"></div>
+</section>
+
+<!-- SPENDING -->
+<style>
+.hero{text-align:center}.hero .sum{font-size:60px;font-weight:800;line-height:1;margin:8px 0;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.kpis div{background:var(--pri2);border-radius:16px;padding:12px 6px}.kpis b{display:block;font-size:22px;white-space:nowrap}.kpis span{font-size:14px;color:var(--mute)}
+.bars{display:flex;align-items:flex-end;gap:10px;height:160px;margin-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;font-size:14px;color:var(--mute)}
+.bars i{display:block;width:100%;border-radius:10px 10px 4px 4px;background:var(--pri2);min-height:4px}.bars .cur i{background:var(--pri)}
+.bars em{font-style:normal;font-weight:700;color:var(--ink);font-size:13px;white-space:nowrap}
+.fuel2{display:flex;gap:8px}.fuel2 button{flex:1;min-height:58px;border-radius:16px;border:2px solid var(--line);font-weight:700}
+.fuel2 button.on{border-color:var(--pri);background:var(--pri2);color:var(--pri)}
+.photo{display:flex;align-items:center;justify-content:center;gap:10px;min-height:62px;border:2px dashed var(--line);border-radius:18px;margin-top:14px;font-weight:700;color:var(--pri);cursor:pointer}
+.photo input{display:none}.photo img{height:48px;border-radius:8px}
+.ppl{margin-top:10px;font-size:17px;color:var(--mute);text-align:center;min-height:24px}
+.log{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.log .n{flex:1}.log b{font-size:20px;white-space:nowrap}.log span{display:block;font-size:15px;color:var(--mute)}
+.th{width:52px;height:52px;border-radius:12px;object-fit:cover;cursor:pointer}
+.x{width:48px;height:48px;border-radius:12px;color:var(--mute);display:grid;place-items:center}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.lb.on{display:flex}.lb img{max-width:100%;max-height:100%;border-radius:12px}
+</style>
+<section class="view" id="v-spend">
+  <div class="card hero"><div class="muted" id="mName">החודש</div><div class="sum" id="mSum">₪0</div><div class="muted" id="mDiff"></div>
+    <div class="kpis"><div><b id="kFills">0</b><span>תדלוקים</span></div><div><b id="kLit">0</b><span>ליטרים</span></div><div><b id="kAvg">–</b><span>ממוצע לליטר</span></div></div></div>
+  <form class="card" id="fForm">
+    <h3 style="font-size:24px">תדלוק חדש</h3>
+    <label class="l">סוג דלק</label>
+    <div class="fuel2"><button type="button" class="on" data-f="95">בנזין 95</button><button type="button" data-f="diesel">סולר</button></div>
+    <div class="two"><div><label class="l" for="fAmt">כמה שילמת (₪)</label><input class="in" id="fAmt" inputmode="decimal" placeholder="250"></div>
+    <div><label class="l" for="fLit">ליטרים</label><input class="in" id="fLit" inputmode="decimal" placeholder="לא חובה"></div></div>
+    <div class="ppl" id="ppl"></div>
+    <div class="two"><div><label class="l" for="fDate">תאריך</label><input class="in" id="fDate" type="date"></div>
+    <div><label class="l" for="fSt">תחנה</label><input class="in" id="fSt" placeholder="לא חובה"></div></div>
+    <label class="photo" id="phLbl"><input type="file" id="fPh" accept="image/*" capture="environment"><svg class="i" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="4"/></svg><span id="phTxt">צילום הקבלה</span></label>
+    <button class="btn" style="margin-top:16px">שמירה</button>
+  </form>
+  <div class="card"><h3 style="font-size:22px">שליחה לרואה החשבון</h3>
+    <label class="l" for="xMonth">איזה חודש</label><select class="in" id="xMonth"></select>
+    <button class="btn" id="xShare" style="margin-top:14px">שליחה עם הקבלות</button>
+    <button class="btn wa" id="xWa" style="margin-top:10px">סיכום בוואטסאפ</button>
+    <p class="muted" style="margin:10px 2px 0">"שליחה עם הקבלות" שולחת קובץ אקסל יחד עם כל צילומי הקבלות של החודש, לוואטסאפ, למייל או לכל מקום אחר.</p></div>
+  <div class="card"><h3 style="font-size:20px">6 החודשים האחרונים</h3><div class="bars" id="bars"></div></div>
+  <div class="card"><h3 style="font-size:20px">היסטוריה</h3><div id="logList"></div></div>
+</section>
+
+<!-- CALL BACK -->
+<style>
+.msg{display:flex;align-items:center;gap:10px;background:var(--pri2);border-radius:18px;padding:14px 16px;margin-top:14px}
+.msg p{margin:0;flex:1}.msg button{min-height:48px;padding:0 16px;border-radius:14px;background:var(--card);color:var(--pri);font-weight:700}
+.pp .h{display:flex;align-items:center;gap:12px}
+.av{width:52px;height:52px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px;flex:none}
+.pp .h div{flex:1}.pp b{font-size:20px}.pp span{display:block;font-size:15px;color:var(--mute)}.pp p{margin:10px 0 0}
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}
+.acts a,.acts button{min-height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:none;font-size:17px}
+.acts .w{background:#25d366;color:#05301a}.acts .tl{background:var(--pri2);color:var(--pri)}.acts .dn{background:var(--ok);color:#fff}
+</style>
+<section class="view" id="v-back">
+  <h2 class="h2">למי לחזור</h2>
+  <div class="msg"><p id="autoTxt">שלום, אני כרגע בנהיגה ואחזור אלייך בהקדם 🙏</p><button id="cpBtn">העתקה</button></div>
+  <p class="muted" style="margin:8px 4px 0">את ההודעה הזאת מדביקים ב"הודעת היעדרות" של וואטסאפ ביזנס.</p>
+  <form class="card" id="bForm">
+    <h3 style="font-size:22px">להוסיף מישהו</h3>
+    <div class="two"><div><label class="l" for="bName">שם</label><input class="in" id="bName" placeholder="יוסי"></div>
+    <div><label class="l" for="bTel">טלפון</label><input class="in" id="bTel" type="tel" inputmode="tel" placeholder="050-1234567"></div></div>
+    <label class="l" for="bNote">מה הוא רצה</label><input class="in" id="bNote" placeholder="לא חובה">
+    <button class="btn" style="margin-top:16px">הוספה לרשימה</button>
+  </form>
+  <div id="backList"></div>
+</section>
+</main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;z-index:9}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:66px;border-radius:16px;font-size:15px;font-weight:500;color:var(--mute);justify-content:center}
+nav button.on{color:var(--pri);background:var(--pri2);font-weight:700}
+.toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:14px 22px;border-radius:16px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;white-space:nowrap}
+.toast.on{opacity:1}
+</style>
+<nav>
+  <button data-go="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9v12h14V9"/></svg>בית</button>
+  <button data-go="rec"><svg class="i" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>קבלות</button>
+  <button data-go="car"><svg class="i" viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>רכב</button>
+  <button data-go="spend"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>הוצאות</button>
+  <button data-go="back"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>לחזור</button>
+</nav>
+<div class="toast" id="toast"></div>
+<div class="lb" id="lb"><img id="lbImg" alt="צילום קבלה"></div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)};
+const ils=n=>'₪'+Math.round(n).toLocaleString('he-IL');
+const day=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const pd=s=>new Date(s+'T12:00');
+const fmt=s=>pd(s).toLocaleDateString('he-IL',{day:'numeric',month:'short',year:'numeric'});
+const M=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const num=v=>parseFloat(String(v).replace(',','.'))||0;
+
+/* photos in IndexedDB */
+let dbp=null;
+const db=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('kelim',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+const tx=(m,f)=>db().then(d=>new Promise((ok,no)=>{const t=d.transaction('ph',m),s=t.objectStore('ph'),r=f(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
+const putPh=(k,b)=>tx('readwrite',s=>s.put(b,k)),getPh=k=>tx('readonly',s=>s.get(k)),delPh=k=>tx('readwrite',s=>s.delete(k));
+function shrink(file){return new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const sc=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),'image/jpeg',.72)};im.onerror=()=>ok(file);im.src=u})}
+
+/* header + tabs */
+const hr=new Date().getHours();
+$('#hello').textContent=hr<12?'בוקר טוב':hr<17?'צהריים טובים':hr<21?'ערב טוב':'לילה טוב';
+$('#today').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
+function go(t,anchor,focus){$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===t));save('tab',t);
+  if(anchor)setTimeout(()=>$('#'+anchor).scrollIntoView({behavior:'smooth'}),60);else window.scrollTo({top:0});
+  if(focus)setTimeout(()=>$('#fAmt').focus(),250)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go,b.dataset.anchor,b.dataset.focus)});
+
+/* receipts */
+const REC=[['חשבוניות/Morning','החשבוניות שהוצאתי','#2445e0'],['קבלות','קבלות ואישורי תשלום','#0f9960'],['חשבוניות/איתוראן','איתוראן','#f0483c'],['חשבוניות/אמישראגז','אמישראגז','#e67700'],['חשבוניות/סלם גז','סלם גז','#c2410c'],['חשבוניות/Magicnet','Magicnet','#7048e8'],['חשבוניות/STING','STING+','#1098ad'],['חשבוניות/נסיעות ומלונות','נסיעות ומלונות','#0c8599'],['קבלות/שכר לימוד','שכר לימוד','#5f3dc4'],['חשבוניות/AliExpress','AliExpress','#d9480f'],['חשבוניות/אחר','חשבוניות אחרות','#495057']];
+const gm=l=>'https://mail.google.com/mail/u/0/#label/'+encodeURIComponent(l).replace(/%20/g,'+');
+const recIc='<svg class="i" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>';
+$('#recGrid').innerHTML=REC.map(([l,t,c])=>`<a class="card tile" href="${gm(l)}" target="_blank" rel="noopener"><span class="dot" style="background:${c}">${recIc}</span><b>${esc(t)}</b></a>`).join('');
+$('#hRec').innerHTML=REC.slice(0,4).map(([l,t])=>`<a href="${gm(l)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
+
+/* car reminders */
+let rems=load('rems',[]);
+const days=s=>Math.round((pd(s)-pd(day()))/864e5);
+const lamp=d=>d<0?['red',`עבר לפני ${-d} ימים`]:d===0?['red','היום!']:d<=30?['org',`עוד ${d} ימים`]:['grn',`עוד ${d} ימים`];
+const gcal=r=>{const d=r.date.replace(/-/g,''),n=day(new Date(pd(r.date).getTime()+864e5)).replace(/-/g,'');return'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('לחדש: '+r.name)+'&dates='+d+'/'+n}
+$('#rType').addEventListener('change',e=>{$('#rOther').style.display=e.target.value==='אחר'?'block':'none'});
+$('#rForm').addEventListener('submit',e=>{e.preventDefault();let n=$('#rType').value;if(n==='אחר')n=$('#rOther').value.trim()||'תזכורת';const d=$('#rDate').value;if(!d){toast('בחרי תאריך');return}
+  rems=rems.filter(r=>r.name!==n);rems.push({id:Date.now(),name:n,date:d});save('rems',rems);e.target.reset();$('#rOther').style.display='none';renderCar();toast('נשמר ✓')});
+function renderCar(){rems.sort((a,b)=>a.date.localeCompare(b.date));
+  $('#remList').innerHTML=rems.length?rems.map(r=>{const[c,t]=lamp(days(r.date));return`<div class="rem" style="display:block"><div style="display:flex;align-items:center;gap:12px"><div class="n"><b>${esc(r.name)}</b><span>${fmt(r.date)}</span></div><span class="lamp ${c}">${t}</span></div><div class="ra"><a class="cal" href="${gcal(r)}" target="_blank" rel="noopener">ליומן גוגל</a><button class="ok" data-renew="${r.id}">חידשתי לשנה</button><button class="x2" data-rdel="${r.id}" aria-label="מחיקה">✕</button></div></div>`}).join(''):'<p class="empty">עוד אין תאריכים. כדאי להוסיף טסט וביטוח, והאפליקציה תראה כמה זמן נשאר עד כל אחד.</p>';
+  const n=rems[0];if(n){const[c,t]=lamp(days(n.date));$('#hCar').textContent=n.name;$('#hCarSub').innerHTML=`<span class="lamp ${c}">${t}</span>`}else{$('#hCar').textContent='–';$('#hCarSub').textContent='עוד לא הוספת תאריכים'}}
+$('#remList').addEventListener('click',e=>{const a=e.target.closest('[data-renew]'),x=e.target.closest('[data-rdel]');
+  if(a){const r=rems.find(r=>r.id==a.dataset.renew),d=pd(r.date);d.setFullYear(d.getFullYear()+1);r.date=day(d);save('rems',rems);renderCar();toast('עודכן לשנה הבאה ✓')}
+  if(x){rems=rems.filter(r=>r.id!=x.dataset.rdel);save('rems',rems);renderCar();toast('נמחק')}});
+
+/* stations */
+let map,layer;
+const dist=(a,b,c,d)=>{const r=x=>x*Math.PI/180;const q=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 12742*Math.asin(Math.sqrt(q))};
+const fail='<p class="empty">החיפוש לא הצליח. בדקי שיש אינטרנט ונסי שוב.<br><small>(בתצוגה בתוך Claude החיפוש חסום. הוא יעבוד באפליקציה שמותקנת בטלפון.)</small></p>';
+async function stations(lat,lon){$('#stList').innerHTML='<p class="empty">מחפש תחנות…</p>';
+  try{const q=`[out:json][timeout:20];nwr[amenity=fuel](around:6000,${lat},${lon});out center 40;`;
+    const j=await(await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)})).json();
+    const list=j.elements.map(e=>{const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon,t=e.tags||{};return{la,lo,name:t['name:he']||t.name||t.brand||'תחנת דלק',brand:t.brand||t.operator||'',km:dist(lat,lon,la,lo)}}).filter(s=>s.la).sort((a,b)=>a.km-b.km).slice(0,15);
+    if(!list.length){$('#stList').innerHTML='<p class="empty">לא נמצאו תחנות ברדיוס 6 ק״מ</p>';return}
+    $('#stList').innerHTML=list.map(s=>`<div class="card st"><div class="top2"><div class="n"><b>${esc(s.name)}</b><span>${esc(s.brand)}</span></div><div class="km">${s.km<1?Math.round(s.km*1000)+' מ׳':s.km.toFixed(1)+' ק״מ'}</div></div><div class="go"><a class="waze" href="https://waze.com/ul?ll=${s.la},${s.lo}&navigate=yes" target="_blank" rel="noopener">נווט בוויז</a><a class="gm" href="https://www.google.com/maps/dir/?api=1&destination=${s.la},${s.lo}" target="_blank" rel="noopener">גוגל מפות</a></div></div>`).join('');
+    if(window.L){const m=$('#map');m.style.display='block';
+      if(!map){map=L.map(m,{zoomControl:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map)}
+      if(layer)layer.remove();layer=L.layerGroup().addTo(map);
+      L.circleMarker([lat,lon],{radius:10,color:'#fff',weight:3,fillColor:'#f0483c',fillOpacity:1}).addTo(layer);
+      list.forEach(s=>L.circleMarker([s.la,s.lo],{radius:9,color:'#fff',weight:2,fillColor:'#2445e0',fillOpacity:1}).bindPopup(esc(s.name)).addTo(layer));
+      map.fitBounds(L.latLngBounds(list.map(s=>[s.la,s.lo]).concat([[lat,lon]])),{padding:[24,24]});setTimeout(()=>map.invalidateSize(),60)}
+  }catch(e){$('#stList').innerHTML=fail}}
+$('#gpsBtn').addEventListener('click',()=>{if(!navigator.geolocation){toast('אין גישה למיקום, כתבי עיר');return}
+  $('#stList').innerHTML='<p class="empty">מאתר מיקום…</p>';
+  navigator.geolocation.getCurrentPosition(p=>stations(p.coords.latitude,p.coords.longitude),()=>{$('#stList').innerHTML=fail},{enableHighAccuracy:true,timeout:12000})});
+async function byPlace(){const q=$('#place').value.trim();if(!q)return;$('#stList').innerHTML='<p class="empty">מחפש…</p>';
+  try{const j=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&accept-language=he&q='+encodeURIComponent(q))).json();
+    if(!j.length){$('#stList').innerHTML='';toast('לא מצאתי את המקום');return}stations(+j[0].lat,+j[0].lon)}catch(e){$('#stList').innerHTML=fail}}
+$('#placeBtn').addEventListener('click',byPlace);$('#place').addEventListener('keydown',e=>{if(e.key==='Enter')byPlace()});
+
+/* spending */
+let fills=load('fills',[]),fuel='95',newPh=null;
+$$('.fuel2 button').forEach(b=>b.addEventListener('click',()=>{fuel=b.dataset.f;$$('.fuel2 button').forEach(x=>x.classList.toggle('on',x===b))}));
+$('#fDate').value=day();
+const ppl=()=>{const a=num($('#fAmt').value),l=num($('#fLit').value);$('#ppl').textContent=a&&l?`יצא ${(a/l).toFixed(2)} ₪ לליטר`:''};
+$('#fAmt').addEventListener('input',ppl);$('#fLit').addEventListener('input',ppl);
+$('#fPh').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;newPh=await shrink(f);$('#phTxt').innerHTML=`<img src="${URL.createObjectURL(newPh)}" alt=""> הקבלה צורפה ✓`});
+$('#fForm').addEventListener('submit',async e=>{e.preventDefault();const amt=num($('#fAmt').value);if(!amt){toast('כתבי כמה שילמת');$('#fAmt').focus();return}
+  const id=Date.now();let ph=false;if(newPh){try{await putPh(id,newPh);ph=true}catch(err){toast('הצילום לא נשמר')}}
+  fills.push({id,date:$('#fDate').value||day(),amt,lit:num($('#fLit').value),fuel,st:$('#fSt').value.trim(),ph});save('fills',fills);
+  e.target.reset();newPh=null;$('#phTxt').textContent='צילום הקבלה';$('#fDate').value=day();ppl();renderSpend();toast('נשמר ✓')});
+const ym=d=>d.slice(0,7);
+function renderSpend(){fills.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const now=new Date(),cur=day(now).slice(0,7),prev=day(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7);
+  const m=fills.filter(f=>ym(f.date)===cur),sum=m.reduce((a,f)=>a+f.amt,0),ps=fills.filter(f=>ym(f.date)===prev).reduce((a,f)=>a+f.amt,0);
+  const lit=m.reduce((a,f)=>a+f.lit,0),la=m.filter(f=>f.lit).reduce((a,f)=>a+f.amt,0);
+  const diff=ps?(sum<=ps?`${ils(ps-sum)} פחות מחודש שעבר`:`${ils(sum-ps)} יותר מחודש שעבר`):'';
+  $('#mName').textContent='הוצאת על דלק ב'+M[now.getMonth()];$('#mSum').textContent=ils(sum);$('#mDiff').textContent=diff;
+  $('#hFuel').textContent=ils(sum);$('#hFuelSub').textContent=m.length?`${m.length} תדלוקים${diff?' · '+diff:''}`:'עוד לא תדלקת החודש';
+  $('#kFills').textContent=m.length;$('#kLit').textContent=Math.round(lit);$('#kAvg').textContent=lit?(la/lit).toFixed(2):'–';
+  const ms=[...Array(6)].map((_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-5+i,1),k=day(d).slice(0,7);return{k,lab:M[d.getMonth()].slice(0,3),v:fills.filter(f=>ym(f.date)===k).reduce((a,f)=>a+f.amt,0)}});
+  const mx=Math.max(1,...ms.map(x=>x.v));
+  $('#bars').innerHTML=ms.map(x=>`<div class="${x.k===cur?'cur':''}"><em>${x.v?ils(x.v):''}</em><i style="height:${Math.max(3,x.v/mx*100)}%"></i>${x.lab}</div>`).join('');
+  const keys=[...new Set([cur,...fills.map(f=>ym(f.date))])].sort().reverse();
+  $('#xMonth').innerHTML=keys.map(k=>`<option value="${k}">${M[+k.slice(5)-1]} ${k.slice(0,4)}</option>`).join('');
+  $('#logList').innerHTML=fills.length?fills.slice(0,60).map(f=>`<div class="log">${f.ph?`<img class="th" data-ph="${f.id}" alt="קבלה">`:''}<div class="n"><b>${ils(f.amt)}</b><span>${fmt(f.date)} · ${f.fuel==='95'?'בנזין 95':'סולר'}${f.lit?` · ${f.lit} ל׳`:''}${f.st?' · '+esc(f.st):''}</span></div><button class="x" data-del="${f.id}" aria-label="מחיקה"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join(''):'<p class="empty">עוד אין תדלוקים. אחרי שתמלאי את הטופס למעלה, התדלוק יופיע כאן.</p>';
+  $$('#logList img[data-ph]').forEach(async im=>{try{const b=await getPh(+im.dataset.ph);if(b)im.src=URL.createObjectURL(b)}catch(e){}});
+}
+$('#logList').addEventListener('click',e=>{const im=e.target.closest('img[data-ph]');if(im&&im.src){$('#lbImg').src=im.src;$('#lb').classList.add('on');return}
+  const b=e.target.closest('[data-del]');if(!b)return;const id=+b.dataset.del;fills=fills.filter(f=>f.id!==id);save('fills',fills);delPh(id).catch(()=>{});renderSpend();toast('נמחק')});
+$('#lb').addEventListener('click',()=>$('#lb').classList.remove('on'));
+
+/* export for accountant */
+function monthData(){const k=$('#xMonth').value,list=fills.filter(f=>ym(f.date)===k).sort((a,b)=>a.date.localeCompare(b.date));return{k,list,name:M[+k.slice(5)-1]+' '+k.slice(0,4),sum:list.reduce((a,f)=>a+f.amt,0)}}
+$('#xWa').addEventListener('click',()=>{const{list,name,sum}=monthData();if(!list.length){toast('אין תדלוקים בחודש הזה');return}
+  const t=`הוצאות דלק – ${name}\n`+list.map(f=>`${fmt(f.date)}: ${f.amt.toFixed(2)} ₪${f.st?' ('+f.st+')':''}`).join('\n')+`\nסה״כ: ${sum.toFixed(2)} ₪ (${list.length} תדלוקים)`;
+  location.href='https://wa.me/?text='+encodeURIComponent(t)});
+$('#xShare').addEventListener('click',async()=>{const{k,list,name,sum}=monthData();if(!list.length){toast('אין תדלוקים בחודש הזה');return}
+  const csv='﻿תאריך,סוג דלק,ליטרים,סכום ₪,מחיר לליטר,תחנה\n'+list.map(f=>[f.date,f.fuel==='95'?'בנזין 95':'סולר',f.lit||'',f.amt.toFixed(2),f.lit?(f.amt/f.lit).toFixed(2):'','"'+(f.st||'').replace(/"/g,'""')+'"'].join(',')).join('\n')+`\n,,,${sum.toFixed(2)},,סה״כ`;
+  const files=[new File([csv],`דלק-${k}.csv`,{type:'text/csv'})];
+  for(const f of list.filter(f=>f.ph)){try{const b=await getPh(f.id);if(b)files.push(new File([b],`קבלה-${f.date}-${f.id%1000}.jpg`,{type:'image/jpeg'}))}catch(e){}}
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'הוצאות דלק '+name,text:`הוצאות דלק ל${name}: ${sum.toFixed(2)} ₪`});return}}catch(e){if(e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(files[0]);a.download=files[0].name;a.click();toast('הקובץ ירד לטלפון')}catch(e){toast('השליחה לא נתמכת כאן. נסי "סיכום בוואטסאפ"')}});
+
+/* call back */
+let back=load('back',[]);
+$('#cpBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#autoTxt').textContent);toast('הועתק ✓')}catch(e){toast('סמני את הטקסט והעתיקי ידנית')}});
+const intl=t=>{let d=String(t).replace(/\D/g,'');if(d.startsWith('0'))d='972'+d.slice(1);return d};
+$('#bForm').addEventListener('submit',e=>{e.preventDefault();const n=$('#bName').value.trim();if(!n){toast('כתבי שם');$('#bName').focus();return}
+  back.unshift({id:Date.now(),name:n,tel:$('#bTel').value.trim(),note:$('#bNote').value.trim(),at:new Date().toISOString()});save('back',back);e.target.reset();renderBack();toast('נוסף לרשימה')});
+function renderBack(){$('#hBack').textContent=back.length;
+  $('#hBackList').innerHTML=back.slice(0,4).map(p=>p.tel?`<a class="chip" href="https://wa.me/${intl(p.tel)}" target="_blank" rel="noopener">${esc(p.name)}</a>`:`<span class="chip">${esc(p.name)}</span>`).join('')||'<span class="muted">אין אף אחד. אפשר לנשום 🙂</span>';
+  $('#backList').innerHTML=back.length?back.map(p=>`<div class="card pp"><div class="h"><span class="av">${esc(p.name[0])}</span><div><b>${esc(p.name)}</b><span>${esc(p.tel)} · ${new Date(p.at).toLocaleString('he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></div></div>${p.note?`<p>${esc(p.note)}</p>`:''}<div class="acts">${p.tel?`<a class="w" href="https://wa.me/${intl(p.tel)}" target="_blank" rel="noopener">וואטסאפ</a><a class="tl" href="tel:${esc(p.tel.replace(/[^\d+]/g,''))}">חיוג</a>`:'<span></span><span></span>'}<button class="dn" data-done="${p.id}">חזרתי ✓</button></div></div>`).join(''):'<div class="card empty">אין אף אחד ברשימה. אפשר לנשום 🙂</div>'}
+$('#backList').addEventListener('click',e=>{const b=e.target.closest('[data-done]');if(!b)return;back=back.filter(p=>p.id!=b.dataset.done);save('back',back);renderBack();toast('מעולה, הורד מהרשימה')});
+
+renderCar();renderSpend();renderBack();go(load('tab','home'));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
