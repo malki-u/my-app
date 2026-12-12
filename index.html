@@ -108,16 +108,16 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </style>
 <section class="view" id="v-rec">
   <h2 class="h2">הקבלות שלי</h2>
-  <form class="card" id="recConnect">
-    <h3 style="font-size:22px">חיבור הקבלות מהמייל</h3>
-    <p class="muted" style="margin:6px 0 0">מדביקים כאן פעם אחת את הקישור של הסקריפט מגוגל (מתחיל ב-https://script.google.com).</p>
-    <input class="in" id="recUrlIn" placeholder="https://script.google.com/macros/s/…" style="margin-top:12px" autocomplete="off">
-    <button class="btn" style="margin-top:12px">חיבור</button>
-  </form>
+  <div class="card" id="recConnect" style="display:none">
+    <h3 style="font-size:22px">חסר מפתח</h3>
+    <p class="muted" style="margin:6px 0 0">כדי לראות את הקבלות צריך לפתוח פעם אחת את קישור ההתקנה ש-Claude שלח, או להדביק כאן את המפתח.</p>
+    <input class="in" id="recKeyIn" placeholder="המפתח" style="margin-top:12px" autocomplete="off">
+    <button class="btn" id="recKeyBtn" style="margin-top:12px">שמירה</button>
+  </div>
   <div id="recLive" style="display:none">
     <div class="fchips" id="recFilter"></div>
     <div style="display:flex;align-items:center;gap:10px;margin:10px 2px 0"><span class="muted" id="recUpd" style="flex:1"></span><button class="btn soft" id="recRef" style="width:auto;min-height:48px;font-size:17px">רענון</button></div>
-    <button id="recReset" style="margin:8px 2px 0;color:var(--mute);font-size:15px;text-decoration:underline;min-height:44px">החלפת הקישור של הסקריפט</button>
+    
     <div id="recItems"></div>
   </div>
   <h3 style="font-size:22px;margin:24px 2px 0">התיקיות ב-Gmail</h3>
@@ -291,24 +291,30 @@ const recIc='<svg class="i" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2
 $('#recGrid').innerHTML=REC.map(([l,t,c])=>`<a class="card tile" href="${gm(l)}" target="_blank" rel="noopener"><span class="dot" style="background:${c}">${recIc}</span><b>${esc(t)}</b></a>`).join('');
 $('#hRec').innerHTML=REC.slice(0,4).map(([l,t])=>`<a href="${gm(l)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
 const COL=Object.fromEntries(REC.map(([l,,c])=>[l,c])),NAME=Object.fromEntries(REC.map(([l,t])=>[l,t]));
-let recUrl=load('recUrl',''),recData=load('recData',null),recF='all';
+const KEY_HASH=location.hash.match(/k=([\w-]+)/);if(KEY_HASH){save('rk',KEY_HASH[1]);history.replaceState(null,'',location.pathname)}
+let rk=load('rk',''),recData=load('recData',null),recF='all';
 const thr=id=>'https://mail.google.com/mail/u/0/#all/'+encodeURIComponent(id);
 const short=iso=>{const d=new Date(iso),t=new Date();return d.toDateString()===t.toDateString()?d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('he-IL',{day:'numeric',month:'short'})};
-const row=x=>`<a class="card ri" href="${thr(x.id)}" target="_blank" rel="noopener"><span class="dot2" style="background:${COL[x.label]||'#495057'}"></span><div class="n"><b>${esc(x.from||'—')}</b><span>${esc(x.subject||'')}</span></div><div class="d">${short(x.date)}${x.unread?'<span class="new">חדש</span>':''}</div></a>`;
-function renderRec(){const on=!!recUrl;$('#recConnect').style.display=on?'none':'block';$('#recLive').style.display=on?'block':'none';
+const row=x=>`<a class="card ri" href="${thr(x.id)}" target="_blank" rel="noopener"><span class="dot2" style="background:${COL[x.label]||'#495057'}"></span><div class="n"><b>${esc(x.from||'—')}</b><span>${esc(x.subject||'')}</span></div><div class="d">${short(x.date)}${x.amount?`<span class="new" style="color:var(--ink)">${esc(x.amount)}</span>`:''}</div></a>`;
+function renderRec(){const on=!!rk;$('#recConnect').style.display=on?'none':'block';$('#recLive').style.display=on?'block':'none';
   const items=(recData&&recData.items)||[];
   if(on){const cnt={};items.forEach(x=>cnt[x.label]=(cnt[x.label]||0)+1);
     $('#recFilter').innerHTML=`<button data-rf="all" class="${recF==='all'?'on':''}">הכול</button>`+REC.filter(([l])=>cnt[l]).map(([l,t])=>`<button data-rf="${esc(l)}" class="${recF===l?'on':''}">${esc(t)} · ${cnt[l]}</button>`).join('');
-    const list=items.filter(x=>recF==='all'||x.label===recF).slice(0,80);
+    const list=items.filter(x=>recF==='all'||x.label===recF).slice(0,100);
     $('#recItems').innerHTML=list.length?list.map(row).join(''):'<p class="empty">'+(recData?'אין קבלות להצגה':'טוען קבלות…')+'</p>';
     $('#recUpd').textContent=recData?'עודכן '+new Date(recData.updated).toLocaleString('he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}
   $('#hRecLive').innerHTML=on&&items.length?items.slice(0,3).map(row).join(''):'';
   $('#hRec').style.display=on&&items.length?'none':'grid'}
-async function fetchRec(silent){if(!recUrl)return;try{const j=await(await fetch(recUrl,{cache:'no-store'})).json();if(!j.items)throw 0;recData=j;save('recData',j);renderRec();if(!silent)toast('הקבלות עודכנו ✓')}catch(e){if(!silent)toast('לא הצלחתי לטעון. בדקי אינטרנט')}}
-$('#recConnect').addEventListener('submit',e=>{e.preventDefault();const u=$('#recUrlIn').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('הקישור צריך להתחיל ב-https://script.google.com');return}
-  recUrl=u;save('recUrl',u);renderRec();fetchRec()});
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function fetchRec(silent){if(!rk)return;
+  try{const e=await(await fetch('receipts.enc?'+Date.now(),{cache:'no-store'})).json();
+    const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(rk),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(e.salt),iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(e.iv)},key,b64(e.data));
+    recData=JSON.parse(new TextDecoder().decode(pt));save('recData',recData);renderRec();if(!silent)toast('הקבלות עודכנו ✓')}
+  catch(err){if(!silent)toast(err&&err.name==='OperationError'?'המפתח לא נכון':'לא הצלחתי לטעון. בדקי אינטרנט')}}
+$('#recKeyBtn').addEventListener('click',()=>{const k=$('#recKeyIn').value.trim();if(!k)return;rk=k;save('rk',k);renderRec();fetchRec()});
 $('#recRef').addEventListener('click',()=>fetchRec());
-$('#recReset').addEventListener('click',()=>{recUrl='';recData=null;save('recUrl','');save('recData',null);$('#recUrlIn').value='';renderRec()});
 $('#recFilter').addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(b){recF=b.dataset.rf;renderRec()}});
 
 /* car reminders */
