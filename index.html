@@ -10,8 +10,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="הכלים שלי">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png?v=9">
-<link rel="apple-touch-icon" href="icon-512.png?v=9">
+<link rel="icon" href="icon-192.png?v=11">
+<link rel="apple-touch-icon" href="icon-512.png?v=11">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -51,7 +51,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top{background:var(--pri);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 30px;border-radius:0 0 34px 34px}
 .top h1{font-size:36px;font-weight:800}.top p{margin:6px 0 0;opacity:.88;font-size:18px}
 </style>
-<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p><p style="margin:2px 0 0;font-size:13px;opacity:.6">גרסה 10 · 12.12.2026</p></div></header>
+<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p><p style="margin:2px 0 0;font-size:13px;opacity:.6">גרסה 11 · 12.12.2026</p></div></header>
 
 <main class="wrap">
 
@@ -89,7 +89,6 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
   <div class="card"><h3 style="font-size:22px">קבלות אחרונות</h3><div id="hRecLive"></div><div class="qr" id="hRec"></div>
     <button class="btn soft" data-go="rec" style="margin-top:10px">כל הקבלות</button></div>
-  <div class="card" id="mePic" style="display:none;padding:10px"><img id="meImg" alt="" style="display:block;width:100%;border-radius:18px"></div>
 </section>
 
 <!-- RECEIPTS -->
@@ -470,11 +469,7 @@ function renderBack(){$('#hBack').textContent=back.length;
 $('#backList').addEventListener('click',e=>{const b=e.target.closest('[data-done]');if(!b)return;back=back.filter(p=>p.id!=b.dataset.done);save('back',back);renderBack();toast('מעולה, הורד מהרשימה')});
 
 renderRec();renderCar();renderSpend();renderBack();go(load('tab','home'));fetchRec(true);
-(async()=>{if(!rk)return;try{const e=await(await fetch('photo.enc')).json();
-  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(rk),'PBKDF2',false,['deriveKey']);
-  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(e.salt),iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(e.iv)},key,b64(e.data));
-  $('#meImg').src=URL.createObjectURL(new Blob([pt],{type:'image/jpeg'}));$('#mePic').style.display='block'}catch(err){}})();
+
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
   let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload()})}
 }
