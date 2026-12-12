@@ -51,7 +51,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top{background:var(--pri);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 30px;border-radius:0 0 34px 34px}
 .top h1{font-size:36px;font-weight:800}.top p{margin:6px 0 0;opacity:.88;font-size:18px}
 </style>
-<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p><p style="margin:2px 0 0;font-size:13px;opacity:.6">גרסה 9 · 12.12.2026</p></div></header>
+<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p><p style="margin:2px 0 0;font-size:13px;opacity:.6">גרסה 10 · 12.12.2026</p></div></header>
 
 <main class="wrap">
 
@@ -89,6 +89,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
   <div class="card"><h3 style="font-size:22px">קבלות אחרונות</h3><div id="hRecLive"></div><div class="qr" id="hRec"></div>
     <button class="btn soft" data-go="rec" style="margin-top:10px">כל הקבלות</button></div>
+  <div class="card" id="mePic" style="display:none;padding:10px"><img id="meImg" alt="" style="display:block;width:100%;border-radius:18px"></div>
 </section>
 
 <!-- RECEIPTS -->
@@ -316,7 +317,7 @@ let rk=load('rk',''),recData=load('recData',null),recF='all';
 const thr=id=>'https://mail.google.com/mail/u/0/#all/'+encodeURIComponent(id);
 const short=iso=>{const d=new Date(iso),t=new Date();return d.toDateString()===t.toDateString()?d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('he-IL',{day:'numeric',month:'short'})};
 const who=x=>{let f=String(x.from||'').replace(/[-–|]?\s*do[\s_-]*not[\s_-]*reply/ig,'').trim();if(!f||/^(no-?reply|donotreply|do_not_reply|mailer|info|office|support|morning)$/i.test(f)||/@/.test(f))f=NAME[x.label]||f||'—';return f};
-const row=x=>`<a class="card ri" href="${thr(x.id)}" target="_blank" rel="noopener"><span class="dot2" style="background:${COL[x.label]||'#495057'}"></span><div class="n"><b>${esc(who(x))}</b><span>${esc(x.subject||'')}</span></div><div class="d">${short(x.date)}${x.amount?`<span class="new" style="color:var(--ink)">${esc(x.amount)}</span>`:''}</div></a>`;
+const row=x=>`<a class="card ri" href="${thr(x.id)}" target="_blank" rel="noopener"><span class="dot2" style="background:${COL[x.label]||'#495057'}"></span><div class="n"><b>${esc(who(x))}</b><span>${esc(x.subject||'')}</span></div><div class="d">${short(x.date)}${amt(x)>0&&!x.dup?`<span class="new" style="color:var(--ink)">${ils(amt(x))}</span>`:''}</div></a>`;
 function renderRec(){const on=!!rk;$('#recConnect').style.display=on?'none':'block';$('#recLive').style.display=on?'block':'none';
   const items=(recData&&recData.items)||[];
   if(on){const cnt={};items.forEach(x=>cnt[x.label]=(cnt[x.label]||0)+1);
@@ -469,6 +470,11 @@ function renderBack(){$('#hBack').textContent=back.length;
 $('#backList').addEventListener('click',e=>{const b=e.target.closest('[data-done]');if(!b)return;back=back.filter(p=>p.id!=b.dataset.done);save('back',back);renderBack();toast('מעולה, הורד מהרשימה')});
 
 renderRec();renderCar();renderSpend();renderBack();go(load('tab','home'));fetchRec(true);
+(async()=>{if(!rk)return;try{const e=await(await fetch('photo.enc')).json();
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(rk),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(e.salt),iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(e.iv)},key,b64(e.data));
+  $('#meImg').src=URL.createObjectURL(new Blob([pt],{type:'image/jpeg'}));$('#mePic').style.display='block'}catch(err){}})();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
   let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload()})}
 }
