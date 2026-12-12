@@ -87,7 +87,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
     <div style="font-size:48px;font-weight:800;line-height:1.1"><span class="pSelf">7.61</span> <span style="font-size:22px">₪ לליטר</span></div>
     <button class="btn" data-go="car" data-anchor="gasBox" style="background:#fff;color:var(--pri);margin-top:12px">תחנות דלק קרובות</button></div>
 
-  <div class="card"><h3 style="font-size:22px">קבלות</h3><div class="qr" id="hRec"></div>
+  <div class="card"><h3 style="font-size:22px">קבלות אחרונות</h3><div id="hRecLive"></div><div class="qr" id="hRec"></div>
     <button class="btn soft" data-go="rec" style="margin-top:10px">כל הקבלות</button></div>
 </section>
 
@@ -97,13 +97,30 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;text-decoration:none;color:inherit;min-height:128px;margin:0}
 .tile .dot{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff}
 .tile b{font-size:19px;line-height:1.25}
-.note{background:var(--pri2);border-radius:18px;padding:16px;font-size:17px;margin-top:16px}
+.fchips{display:flex;gap:8px;overflow-x:auto;margin-top:14px;padding-bottom:4px;scrollbar-width:none}
+.fchips button{flex:none;min-height:46px;padding:0 16px;border-radius:23px;background:var(--card);border:2px solid var(--line);font-weight:700;font-size:16px;white-space:nowrap}
+.fchips button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.ri{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-top:10px;text-decoration:none;color:inherit}
+.ri .dot2{width:12px;height:12px;border-radius:50%;flex:none}
+.ri .n{flex:1}.ri b{display:block;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ri span{display:block;font-size:15px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ri .d{font-size:15px;color:var(--mute);white-space:nowrap;text-align:left}.ri .new{display:block;color:var(--acc);font-weight:700;font-size:13px}
 </style>
 <section class="view" id="v-rec">
   <h2 class="h2">הקבלות שלי</h2>
-  <p class="muted" style="margin:4px 2px 0">לחיצה על כפתור פותחת את התיקייה ישר ב-Gmail</p>
+  <form class="card" id="recConnect">
+    <h3 style="font-size:22px">חיבור הקבלות מהמייל</h3>
+    <p class="muted" style="margin:6px 0 0">מדביקים כאן פעם אחת את הקישור של הסקריפט מגוגל (מתחיל ב-https://script.google.com).</p>
+    <input class="in" id="recUrlIn" placeholder="https://script.google.com/macros/s/…" style="margin-top:12px" autocomplete="off">
+    <button class="btn" style="margin-top:12px">חיבור</button>
+  </form>
+  <div id="recLive" style="display:none">
+    <div class="fchips" id="recFilter"></div>
+    <div style="display:flex;align-items:center;gap:10px;margin:10px 2px 0"><span class="muted" id="recUpd" style="flex:1"></span><button class="btn soft" id="recRef" style="width:auto;min-height:48px;font-size:17px">רענון</button></div>
+    <div id="recItems"></div>
+  </div>
+  <h3 style="font-size:22px;margin:24px 2px 0">התיקיות ב-Gmail</h3>
   <div class="grid" id="recGrid"></div>
-  <div class="note">כל יום אחר הצהריים מיילים חדשים עם חשבוניות וקבלות מתויקים לתיקייה הנכונה, כך שאין צורך לעשות כלום.</div>
 </section>
 
 <!-- CAR: reminders + stations -->
@@ -272,6 +289,25 @@ const gm=l=>'https://mail.google.com/mail/u/0/#label/'+encodeURIComponent(l).rep
 const recIc='<svg class="i" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>';
 $('#recGrid').innerHTML=REC.map(([l,t,c])=>`<a class="card tile" href="${gm(l)}" target="_blank" rel="noopener"><span class="dot" style="background:${c}">${recIc}</span><b>${esc(t)}</b></a>`).join('');
 $('#hRec').innerHTML=REC.slice(0,4).map(([l,t])=>`<a href="${gm(l)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
+const COL=Object.fromEntries(REC.map(([l,,c])=>[l,c])),NAME=Object.fromEntries(REC.map(([l,t])=>[l,t]));
+let recUrl=load('recUrl',''),recData=load('recData',null),recF='all';
+const thr=id=>'https://mail.google.com/mail/u/0/#all/'+encodeURIComponent(id);
+const short=iso=>{const d=new Date(iso),t=new Date();return d.toDateString()===t.toDateString()?d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('he-IL',{day:'numeric',month:'short'})};
+const row=x=>`<a class="card ri" href="${thr(x.id)}" target="_blank" rel="noopener"><span class="dot2" style="background:${COL[x.label]||'#495057'}"></span><div class="n"><b>${esc(x.from||'—')}</b><span>${esc(x.subject||'')}</span></div><div class="d">${short(x.date)}${x.unread?'<span class="new">חדש</span>':''}</div></a>`;
+function renderRec(){const on=!!recUrl;$('#recConnect').style.display=on?'none':'block';$('#recLive').style.display=on?'block':'none';
+  const items=(recData&&recData.items)||[];
+  if(on){const cnt={};items.forEach(x=>cnt[x.label]=(cnt[x.label]||0)+1);
+    $('#recFilter').innerHTML=`<button data-rf="all" class="${recF==='all'?'on':''}">הכול</button>`+REC.filter(([l])=>cnt[l]).map(([l,t])=>`<button data-rf="${esc(l)}" class="${recF===l?'on':''}">${esc(t)} · ${cnt[l]}</button>`).join('');
+    const list=items.filter(x=>recF==='all'||x.label===recF).slice(0,80);
+    $('#recItems').innerHTML=list.length?list.map(row).join(''):'<p class="empty">'+(recData?'אין קבלות להצגה':'טוען קבלות…')+'</p>';
+    $('#recUpd').textContent=recData?'עודכן '+new Date(recData.updated).toLocaleString('he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}
+  $('#hRecLive').innerHTML=on&&items.length?items.slice(0,3).map(row).join(''):'';
+  $('#hRec').style.display=on&&items.length?'none':'grid'}
+async function fetchRec(silent){if(!recUrl)return;try{const j=await(await fetch(recUrl,{cache:'no-store'})).json();if(!j.items)throw 0;recData=j;save('recData',j);renderRec();if(!silent)toast('הקבלות עודכנו ✓')}catch(e){if(!silent)toast('לא הצלחתי לטעון. בדקי אינטרנט')}}
+$('#recConnect').addEventListener('submit',e=>{e.preventDefault();const u=$('#recUrlIn').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('הקישור צריך להתחיל ב-https://script.google.com');return}
+  recUrl=u;save('recUrl',u);renderRec();fetchRec()});
+$('#recRef').addEventListener('click',()=>fetchRec());
+$('#recFilter').addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(b){recF=b.dataset.rf;renderRec()}});
 
 /* car reminders */
 let rems=load('rems',[]);
@@ -368,7 +404,7 @@ function renderBack(){$('#hBack').textContent=back.length;
   $('#backList').innerHTML=back.length?back.map(p=>`<div class="card pp"><div class="h"><span class="av">${esc(p.name[0])}</span><div><b>${esc(p.name)}</b><span>${esc(p.tel)} · ${new Date(p.at).toLocaleString('he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></div></div>${p.note?`<p>${esc(p.note)}</p>`:''}<div class="acts">${p.tel?`<a class="w" href="https://wa.me/${intl(p.tel)}" target="_blank" rel="noopener">וואטסאפ</a><a class="tl" href="tel:${esc(p.tel.replace(/[^\d+]/g,''))}">חיוג</a>`:'<span></span><span></span>'}<button class="dn" data-done="${p.id}">חזרתי ✓</button></div></div>`).join(''):'<div class="card empty">אין אף אחד ברשימה. אפשר לנשום 🙂</div>'}
 $('#backList').addEventListener('click',e=>{const b=e.target.closest('[data-done]');if(!b)return;back=back.filter(p=>p.id!=b.dataset.done);save('back',back);renderBack();toast('מעולה, הורד מהרשימה')});
 
-renderCar();renderSpend();renderBack();go(load('tab','home'));
+renderRec();renderCar();renderSpend();renderBack();go(load('tab','home'));fetchRec(true);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
