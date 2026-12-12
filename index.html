@@ -51,7 +51,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .top{background:var(--pri);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 30px;border-radius:0 0 34px 34px}
 .top h1{font-size:36px;font-weight:800}.top p{margin:6px 0 0;opacity:.88;font-size:18px}
 </style>
-<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p></div></header>
+<header class="top"><div class="wrap"><h1 id="hello">שלום</h1><p id="today"></p><p style="margin:2px 0 0;font-size:13px;opacity:.6">גרסה 8 · 12.12.2026</p></div></header>
 
 <main class="wrap">
 
@@ -469,7 +469,8 @@ function renderBack(){$('#hBack').textContent=back.length;
 $('#backList').addEventListener('click',e=>{const b=e.target.closest('[data-done]');if(!b)return;back=back.filter(p=>p.id!=b.dataset.done);save('back',back);renderBack();toast('מעולה, הורד מהרשימה')});
 
 renderRec();renderCar();renderSpend();renderBack();go(load('tab','home'));fetchRec(true);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+  let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload()})}
 }
 </script>
 </body>
